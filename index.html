@@ -231,7 +231,7 @@
           <div style="margin-top: 24px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
               <label class="form-label" style="font-size: 0.9rem; font-weight: 700; color: var(--eiger-orange); margin: 0;">Daftar Artikel Retur</label>
-              <span style="font-size: 0.75rem; color: var(--accent-green);"><i class="fa-solid fa-shield-halved"></i> Live Lookup & Sheet VLOOKUP Ready</span>
+              <span style="font-size: 0.75rem; color: var(--accent-green);"><i class="fa-solid fa-bolt"></i> Auto VLOOKUP Active</span>
             </div>
             
             <div id="itemsContainer"></div>
@@ -351,7 +351,7 @@
     // =================================================================
     // CONFIGURATION & GLOBAL VARIABLES
     // =================================================================
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwbkzD3X283PPgUOmF7lT57wBof6wK47sFaatyBPTT3pJ3HHd-0I7wlSuH58CoEKwr4/exec"; 
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwd_2XTXYMImLMKv2KPipTqO9Wb7S4h0BO4yV2YNhbRomwdB9mhFcHkZn4DqA7tWHLC/exec"; 
     const ADMIN_PASS = "smt2002";
     const WA_NUMBER = "628112184116"; 
     
@@ -369,7 +369,7 @@
       loadReturData();
     });
 
-    // Dynamic Item Row Builder
+    // Dynamic Item Row Builder (Article Name dibuat Readonly & Otomatis)
     function addItemRow() {
       itemCounter++;
       const container = document.getElementById("itemsContainer");
@@ -384,7 +384,7 @@
           <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 10px;">
             <div>
               <label class="form-label" style="font-size: 0.75rem;">Article Number (SKU)</label>
-              <input type="text" class="form-control item-sku" placeholder="Ketik SKU..." oninput="handleSkuInput('${rowId}')" required>
+              <input type="text" class="form-control item-sku" placeholder="Ketik / Scan SKU..." oninput="handleSkuInput('${rowId}')" required>
             </div>
             <div>
               <label class="form-label" style="font-size: 0.75rem;">Jumlah (Qty Pcs)</label>
@@ -393,11 +393,11 @@
           </div>
           <div style="margin-bottom: 10px;">
             <label class="form-label" style="font-size: 0.75rem;">Article Name</label>
-            <input type="text" class="form-control item-name" placeholder="Otomatis terisi atau ketik nama artikel..." required>
+            <input type="text" class="form-control item-name" placeholder="Otomatis terisi via VLOOKUP..." readonly>
           </div>
           <div>
             <label class="form-label" style="font-size: 0.75rem;">Lv3 Description (Kategori)</label>
-            <input type="text" class="form-control item-lv3" placeholder="Kategori..." readonly>
+            <input type="text" class="form-control item-lv3" placeholder="Otomatis terisi via VLOOKUP..." readonly>
           </div>
         </div>
       `;
@@ -419,7 +419,7 @@
       });
     }
 
-    // Live SKU Lookup
+    // Live SKU Lookup & Autofill Field Name
     function handleSkuInput(rowId) {
       clearTimeout(lookupTimer);
       const row = document.getElementById(rowId);
@@ -427,11 +427,16 @@
       const nameInput = row.querySelector('.item-name');
       const lv3Input = row.querySelector('.item-lv3');
 
-      if (!skuVal) return;
+      if (!skuVal) {
+        nameInput.value = "";
+        lv3Input.value = "";
+        nameInput.placeholder = "Otomatis terisi via VLOOKUP...";
+        return;
+      }
 
       lookupTimer = setTimeout(() => {
         if (SCRIPT_URL && !SCRIPT_URL.includes("PASANG_WEB_APP")) {
-          nameInput.placeholder = "Mencari di Master SKU...";
+          nameInput.placeholder = "Mencari data artikel...";
           fetch(SCRIPT_URL, {
             method: "POST",
             body: JSON.stringify({ action: "lookupSku", sku: skuVal })
@@ -442,14 +447,16 @@
               nameInput.value = res.articleName;
               lv3Input.value = res.lv3Description;
             } else {
-              nameInput.placeholder = "Ketik nama artikel manual...";
+              nameInput.value = "";
+              lv3Input.value = "";
+              nameInput.placeholder = "SKU tidak ditemukan (Akan di-lookup otomatis di Sheet)";
             }
           })
           .catch(() => {
-            nameInput.placeholder = "Ketik nama artikel manual...";
+            nameInput.placeholder = "Akan di-lookup otomatis di Sheet";
           });
         }
-      }, 500);
+      }, 400);
     }
 
     // Navigation Tab Switching
@@ -507,11 +514,11 @@
       showToast("Akses Admin dikunci kembali.");
     }
 
-    // WhatsApp Share
+    // WhatsApp Direct Share
     function triggerWaShare(payload, returId) {
       let itemDetails = "";
       payload.items.forEach((item, idx) => {
-        itemDetails += `${idx + 1}. *[SKU: ${item.sku}]* ${item.articleName}\n   Qty: ${item.qty} Pcs | Cat: ${item.lv3Description || '-'}\n`;
+        itemDetails += `${idx + 1}. *[SKU: ${item.sku}]* ${item.articleName || 'Pending VLOOKUP'}\n   Qty: ${item.qty} Pcs | Cat: ${item.lv3Description || '-'}\n`;
       });
 
       const textMsg = 
@@ -539,7 +546,7 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
       switchTab('dashboard');
     }
 
-    // Submit Request
+    // Submit Request Form Multi-Item
     function handleFormSubmit(e) {
       e.preventDefault();
       const btn = document.getElementById("btnSubmitForm");
