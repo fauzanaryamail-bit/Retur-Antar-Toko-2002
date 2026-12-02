@@ -67,7 +67,7 @@
     .cat-bar-fill { height: 100%; border-radius: 10px; background: var(--eiger-orange); transition: width 0.5s ease; }
 
     /* Form Design */
-    .form-card { max-width: 650px; margin: 0 auto; }
+    .form-card { max-width: 750px; margin: 0 auto; }
     .form-group { margin-bottom: 18px; }
     .form-label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--text-main); }
     .form-control { width: 100%; background: rgba(13, 17, 23, 0.9); border: 1px solid var(--border-color); padding: 10px 14px; border-radius: 8px; color: #fff; font-size: 0.9rem; }
@@ -78,6 +78,16 @@
     .radio-card { flex: 1; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.02); padding: 12px; border-radius: 8px; cursor: pointer; text-align: center; font-size: 0.85rem; font-weight: 600; transition: all 0.2s; }
     .radio-card input { display: none; }
     .radio-card:has(input:checked) { border-color: var(--eiger-orange); background: rgba(255, 90, 0, 0.1); color: var(--eiger-orange); }
+
+    /* Dynamic Item Row Style */
+    .item-row { background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; margin-bottom: 12px; position: relative; }
+    .item-row-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px; }
+    .item-title { font-size: 0.85rem; font-weight: 700; color: var(--eiger-orange); }
+    .btn-remove-item { background: rgba(248, 81, 73, 0.15); color: #f85149; border: 1px solid rgba(248, 81, 73, 0.3); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.75rem; font-weight: 600; }
+    .btn-remove-item:hover { background: rgba(248, 81, 73, 0.3); }
+
+    .btn-add-item { width: 100%; background: rgba(255, 255, 255, 0.04); border: 1px dashed var(--eiger-orange); color: var(--eiger-orange); padding: 10px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; margin-bottom: 20px; transition: all 0.2s; }
+    .btn-add-item:hover { background: rgba(255, 90, 0, 0.1); }
 
     .btn-submit { width: 100%; background: var(--eiger-orange); color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
     .btn-submit:hover { opacity: 0.9; box-shadow: 0 0 15px var(--eiger-orange-glow); }
@@ -217,25 +227,14 @@
             </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label">Article Number (SKU)</label>
-            <input type="text" id="inputSku" class="form-control" placeholder="Ketik SKU (cth: WS-101)..." oninput="handleSkuLookup()" required>
-            <p id="lookupStatus" style="font-size: 0.75rem; color: var(--accent-yellow); margin-top: 4px; display: none;">Mencari data artikel...</p>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Article Name</label>
-            <input type="text" id="inputArticleName" class="form-control" placeholder="Nama artikel otomatis terisi..." readonly required>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Lv3 Description (Kategori)</label>
-            <input type="text" id="inputLv3" class="form-control" placeholder="Kategori artikel..." readonly>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Jumlah (Qty Pcs)</label>
-            <input type="number" id="inputQty" class="form-control" min="1" value="1" required>
+          <!-- DYNAMIC ITEM ROWS CONTAINER -->
+          <div style="margin-top: 24px;">
+            <label class="form-label" style="font-size: 0.9rem; font-weight: 700; color: var(--eiger-orange); margin-bottom: 12px;">Daftar Artikel Retur</label>
+            <div id="itemsContainer"></div>
+            
+            <button type="button" class="btn-add-item" onclick="addItemRow()">
+              <i class="fa-solid fa-plus"></i> Tambah Artikel Lain
+            </button>
           </div>
 
           <button type="submit" class="btn-submit" id="btnSubmitForm">
@@ -348,14 +347,15 @@
     // =================================================================
     // CONFIGURATION & GLOBAL VARIABLES
     // =================================================================
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzGJA_i3pUN8j_7TCf4X36cVh0Y1MWFOxmVF_BP-ea0a56RwD-KgOSymswiv6HkDZX2/exec"; 
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzgbWy4mgKzxGASgfmzhK8_o8_sHzreWy5-DIcl2KxeMdXSdZ4KjB0XCOlc77Jd0-9C/exec"; 
     const ADMIN_PASS = "smt2002";
-    const WA_NUMBER = "628112184116"; // Nomor WhatsApp Toko / Admin Eiger Sumatera (Format 62)
+    const WA_NUMBER = "628112184116"; // Nomor WhatsApp Toko / Admin Eiger Sumatera
     
     let isAdminAuthenticated = false;
     let localData = [];
+    let itemCounter = 0;
 
-    // Local Master Article Backup (Untuk Simulasi Offline/Testing)
+    // Backup Master Article untuk Testing Offline
     const localMaster = {
       "WS-101": { name: "Womens X-Tropical Jacket Black M", cat: "Apparel" },
       "WS-102": { name: "Womens Caldera T-Shirt Coral S", cat: "Apparel" },
@@ -363,13 +363,109 @@
       "ET-202": { name: "Tactical Multi-Pocket Vest Camo", cat: "Equipment" }
     };
 
-    // Auto Init Current Date
+    // Auto Init Current Date & Add First Row Item
     document.addEventListener("DOMContentLoaded", () => {
       const now = new Date();
       const formattedDate = now.toISOString().slice(0, 16).replace("T", " ");
       document.getElementById("inputTanggal").value = formattedDate;
+      
+      addItemRow(); // Baris pertama otomatis muncul
       loadReturData();
     });
+
+    // Dynamic Item Row Builder
+    function addItemRow() {
+      itemCounter++;
+      const container = document.getElementById("itemsContainer");
+      const rowId = `item-row-${itemCounter}`;
+
+      const rowHtml = `
+        <div class="item-row" id="${rowId}">
+          <div class="item-row-header">
+            <span class="item-title">Artikel #${itemCounter}</span>
+            ${itemCounter > 1 ? `<button type="button" class="btn-remove-item" onclick="removeItemRow('${rowId}')"><i class="fa-solid fa-trash"></i> Hapus</button>` : ''}
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
+            <div>
+              <label class="form-label" style="font-size: 0.75rem;">Article Number (SKU)</label>
+              <input type="text" class="form-control item-sku" placeholder="Ketik SKU..." oninput="handleSkuLookupRow('${rowId}')" required>
+            </div>
+            <div>
+              <label class="form-label" style="font-size: 0.75rem;">Jumlah (Qty Pcs)</label>
+              <input type="number" class="form-control item-qty" min="1" value="1" required>
+            </div>
+          </div>
+          <div style="margin-bottom: 10px;">
+            <label class="form-label" style="font-size: 0.75rem;">Article Name</label>
+            <input type="text" class="form-control item-name" placeholder="Auto lookup nama..." readonly required>
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 0.75rem;">Lv3 Description (Kategori)</label>
+            <input type="text" class="form-control item-lv3" placeholder="Kategori..." readonly>
+          </div>
+        </div>
+      `;
+
+      container.insertAdjacentHTML('beforeend', rowHtml);
+    }
+
+    function removeItemRow(rowId) {
+      const row = document.getElementById(rowId);
+      if (row) row.remove();
+      renumberItemRows();
+    }
+
+    function renumberItemRows() {
+      const rows = document.querySelectorAll('.item-row');
+      rows.forEach((row, idx) => {
+        const title = row.querySelector('.item-title');
+        if (title) title.innerText = `Artikel #${idx + 1}`;
+      });
+    }
+
+    // Lookup Handler Per Baris Item
+    function handleSkuLookupRow(rowId) {
+      const row = document.getElementById(rowId);
+      const skuInput = row.querySelector('.item-sku');
+      const nameInput = row.querySelector('.item-name');
+      const lv3Input = row.querySelector('.item-lv3');
+      const sku = skuInput.value.trim().toUpperCase();
+
+      if (sku.length < 3) {
+        nameInput.value = "";
+        lv3Input.value = "";
+        return;
+      }
+
+      if (SCRIPT_URL && !SCRIPT_URL.includes("PASANG_WEB_APP")) {
+        fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "lookupArticle", sku: sku })
+        })
+        .then(res => res.json())
+        .then(res => {
+          if (res.status === "success") {
+            nameInput.value = res.articleName;
+            lv3Input.value = res.lv3Description;
+          } else {
+            fallbackLocalLookupRow(sku, nameInput, lv3Input);
+          }
+        })
+        .catch(() => fallbackLocalLookupRow(sku, nameInput, lv3Input));
+      } else {
+        fallbackLocalLookupRow(sku, nameInput, lv3Input);
+      }
+    }
+
+    function fallbackLocalLookupRow(sku, nameInput, lv3Input) {
+      if (localMaster[sku]) {
+        nameInput.value = localMaster[sku].name;
+        lv3Input.value = localMaster[sku].cat;
+      } else {
+        nameInput.value = "Artikel Tidak Ditemukan";
+        lv3Input.value = "-";
+      }
+    }
 
     // Navigation Tab Switching
     function switchTab(tabName) {
@@ -426,53 +522,13 @@
       showToast("Akses Admin dikunci kembali.");
     }
 
-    // SKU Auto-Lookup
-    function handleSkuLookup() {
-      const sku = document.getElementById("inputSku").value.trim().toUpperCase();
-      const statusEl = document.getElementById("lookupStatus");
-      
-      if (sku.length < 3) {
-        document.getElementById("inputArticleName").value = "";
-        document.getElementById("inputLv3").value = "";
-        return;
-      }
-
-      statusEl.style.display = "block";
-
-      if (SCRIPT_URL && !SCRIPT_URL.includes("PASANG_WEB_APP")) {
-        fetch(SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "lookupArticle", sku: sku })
-        })
-        .then(res => res.json())
-        .then(res => {
-          statusEl.style.display = "none";
-          if (res.status === "success") {
-            document.getElementById("inputArticleName").value = res.articleName;
-            document.getElementById("inputLv3").value = res.lv3Description;
-          } else {
-            fallbackLocalLookup(sku);
-          }
-        })
-        .catch(() => { statusEl.style.display = "none"; fallbackLocalLookup(sku); });
-      } else {
-        statusEl.style.display = "none";
-        fallbackLocalLookup(sku);
-      }
-    }
-
-    function fallbackLocalLookup(sku) {
-      if (localMaster[sku]) {
-        document.getElementById("inputArticleName").value = localMaster[sku].name;
-        document.getElementById("inputLv3").value = localMaster[sku].cat;
-      } else {
-        document.getElementById("inputArticleName").value = "Artikel Tidak Ditemukan";
-        document.getElementById("inputLv3").value = "-";
-      }
-    }
-
-    // Direct WhatsApp Share Trigger
+    // WhatsApp Multi-Item Share
     function triggerWaShare(payload, returId) {
+      let itemDetails = "";
+      payload.items.forEach((item, idx) => {
+        itemDetails += `${idx + 1}. *[${item.sku}]* ${item.articleName}\n   Qty: ${item.qty} Pcs | Cat: ${item.lv3Description}\n`;
+      });
+
       const textMsg = 
 `*PERMINTAAN RETUR BARANG BARU!* 📦
 ----------------------------------
@@ -481,20 +537,15 @@
 *Toko Pemohon:* ${payload.tokoPemohon}
 *Jenis Retur:* ${payload.jenisRetur}
 ----------------------------------
-*SKU:* ${payload.sku}
-*Nama Artikel:* ${payload.articleName}
-*Kategori (Lv3):* ${payload.lv3Description}
-*Jumlah:* ${payload.qty} Pcs
-----------------------------------
+*DAFTAR ARTIKEL (${payload.items.length} Items):*
+${itemDetails}----------------------------------
 Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
 
       const waUrl = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(textMsg)}`;
       
-      // Set link di modal & coba auto-open
       document.getElementById("btnTriggerWa").href = waUrl;
       document.getElementById("waSuccessModal").classList.add("active");
       
-      // Auto open WA tab
       window.open(waUrl, "_blank");
     }
 
@@ -503,22 +554,32 @@ Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
       switchTab('dashboard');
     }
 
-    // Submit Request Form
+    // Submit Request Form Multi-Item
     function handleFormSubmit(e) {
       e.preventDefault();
       const btn = document.getElementById("btnSubmitForm");
       btn.disabled = true;
       btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...`;
 
+      // Kumpulkan data semua baris item
+      const itemRows = document.querySelectorAll('.item-row');
+      const itemsData = [];
+
+      itemRows.forEach(row => {
+        itemsData.push({
+          sku: row.querySelector('.item-sku').value.toUpperCase(),
+          articleName: row.querySelector('.item-name').value,
+          lv3Description: row.querySelector('.item-lv3').value,
+          qty: row.querySelector('.item-qty').value
+        });
+      });
+
       const payload = {
         action: "createRequest",
         tanggal: document.getElementById("inputTanggal").value,
         tokoPemohon: document.getElementById("inputToko").value,
         jenisRetur: document.querySelector('input[name="jenisRetur"]:checked').value,
-        sku: document.getElementById("inputSku").value.toUpperCase(),
-        articleName: document.getElementById("inputArticleName").value,
-        lv3Description: document.getElementById("inputLv3").value,
-        qty: document.getElementById("inputQty").value
+        items: itemsData
       };
 
       if (SCRIPT_URL && !SCRIPT_URL.includes("PASANG_WEB_APP")) {
@@ -532,7 +593,7 @@ Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
           btn.innerHTML = `<i class="fa-paper-plane"></i> Kirim & Notifikasi WhatsApp`;
           if (res.status === "success") {
             showToast("Permintaan Retur Berhasil Terkirim!");
-            document.getElementById("returForm").reset();
+            resetForm();
             loadReturData();
             triggerWaShare(payload, res.returId);
           }
@@ -549,19 +610,32 @@ Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
       }
     }
 
+    function resetForm() {
+      document.getElementById("returForm").reset();
+      document.getElementById("itemsContainer").innerHTML = "";
+      itemCounter = 0;
+      addItemRow(); // Tambahkan kembali 1 baris kosong
+    }
+
     function saveLocalSimulatedData(payload) {
       const generatedId = "RET-LOCAL-" + Math.floor(Math.random() * 1000);
-      const simulatedItem = {
-        id: generatedId,
-        ...payload,
-        status: "Pending",
-        progress: "25%",
-        noSto: "-",
-        evidenceUrl: "-"
-      };
-      localData.push(simulatedItem);
+      
+      payload.items.forEach(item => {
+        localData.push({
+          id: generatedId,
+          tanggal: payload.tanggal,
+          tokoPemohon: payload.tokoPemohon,
+          jenisRetur: payload.jenisRetur,
+          ...item,
+          status: "Pending",
+          progress: "25%",
+          noSto: "-",
+          evidenceUrl: "-"
+        });
+      });
+
       showToast("Data Tersimpan (Mode Simulasi)");
-      document.getElementById("returForm").reset();
+      resetForm();
       renderDashboard();
       triggerWaShare(payload, generatedId);
     }
@@ -693,12 +767,13 @@ Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
       if (progress === "75%") status = "Serah Terima Barang";
       if (progress === "100%") status = "Selesai";
 
-      const idx = localData.findIndex(d => d.id === id);
-      if (idx !== -1) {
-        localData[idx].progress = progress;
-        localData[idx].status = status;
-        localData[idx].noSto = noSto;
-      }
+      localData.forEach(item => {
+        if (item.id === id) {
+          item.progress = progress;
+          item.status = status;
+          item.noSto = noSto;
+        }
+      });
 
       closeUpdateModal();
       showToast("Data STO Berhasil Diperbarui!");
