@@ -231,7 +231,7 @@
           <div style="margin-top: 24px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
               <label class="form-label" style="font-size: 0.9rem; font-weight: 700; color: var(--eiger-orange); margin: 0;">Daftar Artikel Retur</label>
-              <span id="masterStatusBadge" style="font-size: 0.75rem; color: var(--accent-yellow);"><i class="fa-solid fa-spinner fa-spin"></i> Loading master SKU...</span>
+              <span id="masterStatusBadge" style="font-size: 0.75rem; color: var(--accent-yellow);"><i class="fa-solid fa-spinner fa-spin"></i> Synchronizing master...</span>
             </div>
             
             <div id="itemsContainer"></div>
@@ -284,7 +284,7 @@
 
   </div>
 
-  <!-- DATALIST FOR INSTANT AUTOCOMPLETE -->
+  <!-- DATALIST FOR AUTOCOMPLETE -->
   <datalist id="skuMasterDatalist"></datalist>
 
   <!-- MODAL AUTHENTICATION ADMIN -->
@@ -354,7 +354,7 @@
     // =================================================================
     // CONFIGURATION & GLOBAL VARIABLES
     // =================================================================
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzQM0euOtFOLPVcScKVacDjcY_fa6etIimHCbMH7a5uYa51r70fG95fi2MmVVZ5PgQh/exec"; 
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwsGneRZ0Z-3PUzB8bfn4EJaR-8aHGUdhm7CCs5oAvXNU2D7xcyJNVowJTyQXds5rMc/exec"; 
     const ADMIN_PASS = "smt2002";
     const WA_NUMBER = "628112184116"; 
     
@@ -380,7 +380,7 @@
       preloadMasterArticles(); 
     });
 
-    // 1. PRE-LOAD MASTER ARTICLES KE RAM LOKAL (INSTANT ZERO-LATENCY LOOKUP)
+    // 1. PRE-LOAD MASTER ARTICLES KE RAM LOKAL
     function preloadMasterArticles() {
       const badge = document.getElementById("masterStatusBadge");
 
@@ -395,7 +395,7 @@
             cachedMaster = res.master;
             buildDatalist(cachedMaster);
             badge.style.color = "var(--accent-green)";
-            badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> Master SKU Siap (Instant)`;
+            badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> Master SKU Sync OK`;
           } else {
             fallbackPreload();
           }
@@ -411,7 +411,7 @@
       buildDatalist(cachedMaster);
       const badge = document.getElementById("masterStatusBadge");
       badge.style.color = "var(--text-muted)";
-      badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> Mode Offline Master`;
+      badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> Mode Manual/Local`;
     }
 
     function buildDatalist(masterObj) {
@@ -429,6 +429,7 @@
       const container = document.getElementById("itemsContainer");
       const rowId = `item-row-${itemCounter}`;
 
+      // Article Name DIBUKA (Tanpa Readonly) Agar Penginputan Tidak Terhambat
       const rowHtml = `
         <div class="item-row" id="${rowId}">
           <div class="item-row-header">
@@ -447,7 +448,7 @@
           </div>
           <div style="margin-bottom: 10px;">
             <label class="form-label" style="font-size: 0.75rem;">Article Name</label>
-            <input type="text" class="form-control item-name" placeholder="Auto lookup nama..." readonly required>
+            <input type="text" class="form-control item-name" placeholder="Nama artikel..." required>
           </div>
           <div>
             <label class="form-label" style="font-size: 0.75rem;">Lv3 Description (Kategori)</label>
@@ -473,7 +474,7 @@
       });
     }
 
-    // 2. INSTANT LOOKUP PER BARIS ITEM (0 MILIDETIK / TANPA DELAY NETWORK)
+    // Lookup Client-Side Instant
     function handleSkuLookupRow(rowId) {
       const row = document.getElementById(rowId);
       const skuInput = row.querySelector('.item-sku');
@@ -490,9 +491,6 @@
       if (cachedMaster[sku]) {
         nameInput.value = cachedMaster[sku].name;
         lv3Input.value = cachedMaster[sku].cat;
-      } else {
-        nameInput.value = "Artikel Tidak Ditemukan";
-        lv3Input.value = "-";
       }
     }
 
@@ -555,7 +553,7 @@
     function triggerWaShare(payload, returId) {
       let itemDetails = "";
       payload.items.forEach((item, idx) => {
-        itemDetails += `${idx + 1}. *[${item.sku}]* ${item.articleName}\n   Qty: ${item.qty} Pcs | Cat: ${item.lv3Description}\n`;
+        itemDetails += `${idx + 1}. *[${item.sku}]* ${item.articleName}\n   Qty: ${item.qty} Pcs | Cat: ${item.lv3Description || '-'}\n`;
       });
 
       const textMsg = 
