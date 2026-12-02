@@ -229,7 +229,11 @@
 
           <!-- DYNAMIC ITEM ROWS CONTAINER -->
           <div style="margin-top: 24px;">
-            <label class="form-label" style="font-size: 0.9rem; font-weight: 700; color: var(--eiger-orange); margin-bottom: 12px;">Daftar Artikel Retur</label>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <label class="form-label" style="font-size: 0.9rem; font-weight: 700; color: var(--eiger-orange); margin: 0;">Daftar Artikel Retur</label>
+              <span id="masterStatusBadge" style="font-size: 0.75rem; color: var(--accent-yellow);"><i class="fa-solid fa-spinner fa-spin"></i> Loading master SKU...</span>
+            </div>
+            
             <div id="itemsContainer"></div>
             
             <button type="button" class="btn-add-item" onclick="addItemRow()">
@@ -279,6 +283,9 @@
     </div>
 
   </div>
+
+  <!-- DATALIST FOR INSTANT AUTOCOMPLETE -->
+  <datalist id="skuMasterDatalist"></datalist>
 
   <!-- MODAL AUTHENTICATION ADMIN -->
   <div class="modal-backdrop" id="authModal">
@@ -347,22 +354,22 @@
     // =================================================================
     // CONFIGURATION & GLOBAL VARIABLES
     // =================================================================
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyZCx3CgW7DkEu7ykcAkXwbG6FX83CppFvmka7wahML5BcvDGBlwMRCaXJYIBpftTVc/exec"; 
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzQM0euOtFOLPVcScKVacDjcY_fa6etIimHCbMH7a5uYa51r70fG95fi2MmVVZ5PgQh/exec"; 
     const ADMIN_PASS = "smt2002";
     const WA_NUMBER = "628112184116"; 
     
     let isAdminAuthenticated = false;
     let localData = [];
     let itemCounter = 0;
+    let cachedMaster = {}; 
 
-    // Backup Master Article untuk Testing Offline
+    // Backup Master Article Awal (Simulasi Offline)
     const localMaster = {
       "910008423001": { name: "R.TRANSPORTER 30L, BLK", cat: "BAGS" },
       "98000011": { name: "PAPER BAG EIGER GREEN", cat: "BAGS" },
       "WS-101": { name: "Womens X-Tropical Jacket Black M", cat: "Apparel" }
     };
 
-    // Auto Init Current Date & Add First Row Item
     document.addEventListener("DOMContentLoaded", () => {
       const now = new Date();
       const formattedDate = now.toISOString().slice(0, 16).replace("T", " ");
@@ -370,7 +377,51 @@
       
       addItemRow(); 
       loadReturData();
+      preloadMasterArticles(); 
     });
+
+    // 1. PRE-LOAD MASTER ARTICLES KE RAM LOKAL (INSTANT ZERO-LATENCY LOOKUP)
+    function preloadMasterArticles() {
+      const badge = document.getElementById("masterStatusBadge");
+
+      if (SCRIPT_URL && !SCRIPT_URL.includes("PASANG_WEB_APP")) {
+        fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "getAllMaster" })
+        })
+        .then(res => res.json())
+        .then(res => {
+          if (res.status === "success") {
+            cachedMaster = res.master;
+            buildDatalist(cachedMaster);
+            badge.style.color = "var(--accent-green)";
+            badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> Master SKU Siap (Instant)`;
+          } else {
+            fallbackPreload();
+          }
+        })
+        .catch(() => fallbackPreload());
+      } else {
+        fallbackPreload();
+      }
+    }
+
+    function fallbackPreload() {
+      cachedMaster = localMaster;
+      buildDatalist(cachedMaster);
+      const badge = document.getElementById("masterStatusBadge");
+      badge.style.color = "var(--text-muted)";
+      badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> Mode Offline Master`;
+    }
+
+    function buildDatalist(masterObj) {
+      const datalist = document.getElementById("skuMasterDatalist");
+      let options = "";
+      for (const [sku, detail] of Object.entries(masterObj)) {
+        options += `<option value="${sku}">${detail.name}</option>`;
+      }
+      datalist.innerHTML = options;
+    }
 
     // Dynamic Item Row Builder
     function addItemRow() {
@@ -387,7 +438,7 @@
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
             <div>
               <label class="form-label" style="font-size: 0.75rem;">Article Number (SKU)</label>
-              <input type="text" class="form-control item-sku" placeholder="Ketik SKU..." oninput="handleSkuLookupRow('${rowId}')" required>
+              <input type="text" class="form-control item-sku" list="skuMasterDatalist" placeholder="Ketik SKU..." oninput="handleSkuLookupRow('${rowId}')" required>
             </div>
             <div>
               <label class="form-label" style="font-size: 0.75rem;">Jumlah (Qty Pcs)</label>
@@ -422,7 +473,7 @@
       });
     }
 
-    // Lookup Handler Per Baris Item
+    // 2. INSTANT LOOKUP PER BARIS ITEM (0 MILIDETIK / TANPA DELAY NETWORK)
     function handleSkuLookupRow(rowId) {
       const row = document.getElementById(rowId);
       const skuInput = row.querySelector('.item-sku');
@@ -430,36 +481,15 @@
       const lv3Input = row.querySelector('.item-lv3');
       const sku = skuInput.value.trim().toUpperCase();
 
-      if (sku.length < 3) {
+      if (sku === "") {
         nameInput.value = "";
         lv3Input.value = "";
         return;
       }
 
-      if (SCRIPT_URL && !SCRIPT_URL.includes("PASANG_WEB_APP")) {
-        fetch(SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "lookupArticle", sku: sku })
-        })
-        .then(res => res.json())
-        .then(res => {
-          if (res.status === "success") {
-            nameInput.value = res.articleName;
-            lv3Input.value = res.lv3Description;
-          } else {
-            fallbackLocalLookupRow(sku, nameInput, lv3Input);
-          }
-        })
-        .catch(() => fallbackLocalLookupRow(sku, nameInput, lv3Input));
-      } else {
-        fallbackLocalLookupRow(sku, nameInput, lv3Input);
-      }
-    }
-
-    function fallbackLocalLookupRow(sku, nameInput, lv3Input) {
-      if (localMaster[sku]) {
-        nameInput.value = localMaster[sku].name;
-        lv3Input.value = localMaster[sku].cat;
+      if (cachedMaster[sku]) {
+        nameInput.value = cachedMaster[sku].name;
+        lv3Input.value = cachedMaster[sku].cat;
       } else {
         nameInput.value = "Artikel Tidak Ditemukan";
         lv3Input.value = "-";
@@ -638,7 +668,6 @@ Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
       triggerWaShare(payload, generatedId);
     }
 
-    // Load Data Transaksi
     function loadReturData() {
       if (SCRIPT_URL && !SCRIPT_URL.includes("PASANG_WEB_APP")) {
         fetch(SCRIPT_URL)
@@ -652,7 +681,6 @@ Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
       }
     }
 
-    // Render Dashboard & Category Breakdown
     function renderDashboard() {
       const data2462 = localData.filter(d => d.tokoPemohon && d.tokoPemohon.includes("2462"));
       const data2397 = localData.filter(d => d.tokoPemohon && d.tokoPemohon.includes("2397"));
@@ -700,7 +728,6 @@ Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
       container.innerHTML = html;
     }
 
-    // Render Table Admin
     function renderAdminTable() {
       const tbody = document.getElementById("adminTableBody");
       if (localData.length === 0) {
@@ -745,7 +772,6 @@ Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
       tbody.innerHTML = html;
     }
 
-    // Modal Update Admin
     function openUpdateModal(id) {
       document.getElementById("editReturId").value = id;
       document.getElementById("updateModal").classList.add("active");
