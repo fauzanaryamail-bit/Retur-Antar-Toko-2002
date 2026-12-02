@@ -72,7 +72,7 @@
     .form-label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--text-main); }
     .form-control { width: 100%; background: rgba(13, 17, 23, 0.9); border: 1px solid var(--border-color); padding: 10px 14px; border-radius: 8px; color: #fff; font-size: 0.9rem; }
     .form-control:focus { border-color: var(--eiger-orange); outline: none; }
-    .form-control[readonly] { background: rgba(255, 255, 255, 0.03); color: var(--text-muted); cursor: not-allowed; }
+    .form-control[readonly] { background: rgba(255, 255, 255, 0.03); color: var(--text-muted); }
     
     .radio-group { display: flex; gap: 12px; }
     .radio-card { flex: 1; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.02); padding: 12px; border-radius: 8px; cursor: pointer; text-align: center; font-size: 0.85rem; font-weight: 600; transition: all 0.2s; }
@@ -231,7 +231,7 @@
           <div style="margin-top: 24px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
               <label class="form-label" style="font-size: 0.9rem; font-weight: 700; color: var(--eiger-orange); margin: 0;">Daftar Artikel Retur</label>
-              <span style="font-size: 0.75rem; color: var(--accent-green);"><i class="fa-solid fa-bolt"></i> Auto VLOOKUP Server Sheets</span>
+              <span style="font-size: 0.75rem; color: var(--accent-green);"><i class="fa-solid fa-shield-halved"></i> Live Lookup & Sheet VLOOKUP Ready</span>
             </div>
             
             <div id="itemsContainer"></div>
@@ -351,13 +351,14 @@
     // =================================================================
     // CONFIGURATION & GLOBAL VARIABLES
     // =================================================================
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyv7HIijC9HhUv09twb-Qy1RdLuo5Vkn4M5hHr_EQfGWnf5JMuPIVBXGXbJhvvZwYjh/exec"; 
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwbkzD3X283PPgUOmF7lT57wBof6wK47sFaatyBPTT3pJ3HHd-0I7wlSuH58CoEKwr4/exec"; 
     const ADMIN_PASS = "smt2002";
     const WA_NUMBER = "628112184116"; 
     
     let isAdminAuthenticated = false;
     let localData = [];
     let itemCounter = 0;
+    let lookupTimer = null;
 
     document.addEventListener("DOMContentLoaded", () => {
       const now = new Date();
@@ -368,7 +369,7 @@
       loadReturData();
     });
 
-    // Dynamic Item Row Builder (Hanya SKU & Qty yang diisi Toko)
+    // Dynamic Item Row Builder
     function addItemRow() {
       itemCounter++;
       const container = document.getElementById("itemsContainer");
@@ -380,15 +381,23 @@
             <span class="item-title">Artikel #${itemCounter}</span>
             ${itemCounter > 1 ? `<button type="button" class="btn-remove-item" onclick="removeItemRow('${rowId}')"><i class="fa-solid fa-trash"></i> Hapus</button>` : ''}
           </div>
-          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 10px;">
             <div>
               <label class="form-label" style="font-size: 0.75rem;">Article Number (SKU)</label>
-              <input type="text" class="form-control item-sku" placeholder="Masukkan Nomor SKU..." required>
+              <input type="text" class="form-control item-sku" placeholder="Ketik SKU..." oninput="handleSkuInput('${rowId}')" required>
             </div>
             <div>
               <label class="form-label" style="font-size: 0.75rem;">Jumlah (Qty Pcs)</label>
               <input type="number" class="form-control item-qty" min="1" value="1" required>
             </div>
+          </div>
+          <div style="margin-bottom: 10px;">
+            <label class="form-label" style="font-size: 0.75rem;">Article Name</label>
+            <input type="text" class="form-control item-name" placeholder="Otomatis terisi atau ketik nama artikel..." required>
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 0.75rem;">Lv3 Description (Kategori)</label>
+            <input type="text" class="form-control item-lv3" placeholder="Kategori..." readonly>
           </div>
         </div>
       `;
@@ -408,6 +417,39 @@
         const title = row.querySelector('.item-title');
         if (title) title.innerText = `Artikel #${idx + 1}`;
       });
+    }
+
+    // Live SKU Lookup
+    function handleSkuInput(rowId) {
+      clearTimeout(lookupTimer);
+      const row = document.getElementById(rowId);
+      const skuVal = row.querySelector('.item-sku').value.trim();
+      const nameInput = row.querySelector('.item-name');
+      const lv3Input = row.querySelector('.item-lv3');
+
+      if (!skuVal) return;
+
+      lookupTimer = setTimeout(() => {
+        if (SCRIPT_URL && !SCRIPT_URL.includes("PASANG_WEB_APP")) {
+          nameInput.placeholder = "Mencari di Master SKU...";
+          fetch(SCRIPT_URL, {
+            method: "POST",
+            body: JSON.stringify({ action: "lookupSku", sku: skuVal })
+          })
+          .then(res => res.json())
+          .then(res => {
+            if (res.status === "success" && res.found) {
+              nameInput.value = res.articleName;
+              lv3Input.value = res.lv3Description;
+            } else {
+              nameInput.placeholder = "Ketik nama artikel manual...";
+            }
+          })
+          .catch(() => {
+            nameInput.placeholder = "Ketik nama artikel manual...";
+          });
+        }
+      }, 500);
     }
 
     // Navigation Tab Switching
@@ -465,11 +507,11 @@
       showToast("Akses Admin dikunci kembali.");
     }
 
-    // WhatsApp Multi-Item Share
+    // WhatsApp Share
     function triggerWaShare(payload, returId) {
       let itemDetails = "";
       payload.items.forEach((item, idx) => {
-        itemDetails += `${idx + 1}. *[SKU: ${item.sku}]*\n   Qty: ${item.qty} Pcs\n`;
+        itemDetails += `${idx + 1}. *[SKU: ${item.sku}]* ${item.articleName}\n   Qty: ${item.qty} Pcs | Cat: ${item.lv3Description || '-'}\n`;
       });
 
       const textMsg = 
@@ -497,7 +539,7 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
       switchTab('dashboard');
     }
 
-    // Submit Request Form Multi-Item
+    // Submit Request
     function handleFormSubmit(e) {
       e.preventDefault();
       const btn = document.getElementById("btnSubmitForm");
@@ -510,6 +552,8 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
       itemRows.forEach(row => {
         itemsData.push({
           sku: row.querySelector('.item-sku').value.toUpperCase(),
+          articleName: row.querySelector('.item-name').value,
+          lv3Description: row.querySelector('.item-lv3').value,
           qty: row.querySelector('.item-qty').value
         });
       });
@@ -567,8 +611,8 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
           tokoPemohon: payload.tokoPemohon,
           jenisRetur: payload.jenisRetur,
           sku: item.sku,
-          articleName: "Proses VLOOKUP...",
-          lv3Description: "-",
+          articleName: item.articleName || "Proses VLOOKUP...",
+          lv3Description: item.lv3Description || "-",
           qty: item.qty,
           status: "Pending",
           progress: "25%",
