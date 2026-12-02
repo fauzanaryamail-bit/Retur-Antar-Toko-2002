@@ -347,9 +347,9 @@
     // =================================================================
     // CONFIGURATION & GLOBAL VARIABLES
     // =================================================================
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzgbWy4mgKzxGASgfmzhK8_o8_sHzreWy5-DIcl2KxeMdXSdZ4KjB0XCOlc77Jd0-9C/exec"; 
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyZCx3CgW7DkEu7ykcAkXwbG6FX83CppFvmka7wahML5BcvDGBlwMRCaXJYIBpftTVc/exec"; 
     const ADMIN_PASS = "smt2002";
-    const WA_NUMBER = "628112184116"; // Nomor WhatsApp Toko / Admin Eiger Sumatera
+    const WA_NUMBER = "628112184116"; 
     
     let isAdminAuthenticated = false;
     let localData = [];
@@ -357,10 +357,9 @@
 
     // Backup Master Article untuk Testing Offline
     const localMaster = {
-      "WS-101": { name: "Womens X-Tropical Jacket Black M", cat: "Apparel" },
-      "WS-102": { name: "Womens Caldera T-Shirt Coral S", cat: "Apparel" },
-      "ET-201": { name: "Tactical Combat Shirt Olive L", cat: "Apparel" },
-      "ET-202": { name: "Tactical Multi-Pocket Vest Camo", cat: "Equipment" }
+      "910008423001": { name: "R.TRANSPORTER 30L, BLK", cat: "BAGS" },
+      "98000011": { name: "PAPER BAG EIGER GREEN", cat: "BAGS" },
+      "WS-101": { name: "Womens X-Tropical Jacket Black M", cat: "Apparel" }
     };
 
     // Auto Init Current Date & Add First Row Item
@@ -369,7 +368,7 @@
       const formattedDate = now.toISOString().slice(0, 16).replace("T", " ");
       document.getElementById("inputTanggal").value = formattedDate;
       
-      addItemRow(); // Baris pertama otomatis muncul
+      addItemRow(); 
       loadReturData();
     });
 
@@ -561,7 +560,6 @@ Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
       btn.disabled = true;
       btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...`;
 
-      // Kumpulkan data semua baris item
       const itemRows = document.querySelectorAll('.item-row');
       const itemsData = [];
 
@@ -614,7 +612,7 @@ Mohon Admin Eiger Sumatera untuk segera mengecek dashboard & menerbitkan STO.`;
       document.getElementById("returForm").reset();
       document.getElementById("itemsContainer").innerHTML = "";
       itemCounter = 0;
-      addItemRow(); // Tambahkan kembali 1 baris kosong
+      addItemRow(); 
     }
 
     function saveLocalSimulatedData(payload) {
