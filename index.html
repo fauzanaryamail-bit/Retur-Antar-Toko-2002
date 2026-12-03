@@ -231,7 +231,7 @@
           <div style="margin-top: 24px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
               <label class="form-label" style="font-size: 0.9rem; font-weight: 700; color: var(--eiger-orange); margin: 0;">Daftar Artikel Retur</label>
-              <span style="font-size: 0.75rem; color: var(--accent-green);"><i class="fa-solid fa-bolt"></i> Auto VLOOKUP Active</span>
+              <span style="font-size: 0.75rem; color: var(--accent-green);"><i class="fa-solid fa-bolt"></i> Pre-loaded Master Instant</span>
             </div>
             
             <div id="itemsContainer"></div>
@@ -254,7 +254,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <div>
             <h2 style="font-size: 1.1rem; font-weight: 700;">Antrean Retur (Khusus Admin Sumatera)</h2>
-            <p style="font-size: 0.75rem; color: var(--text-muted);">Kelola kelengkapan nomor STO & bukti foto serah terima</p>
+            <p style="font-size: 0.75rem; color: var(--text-muted);">Urutan berdasarkan yang terbaru (Descending)</p>
           </div>
           <button onclick="lockAdminSession()" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: var(--text-muted); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.75rem;"><i class="fa-solid fa-lock"></i> Kunci Akses</button>
         </div>
@@ -314,27 +314,19 @@
   <!-- MODAL ACTION ADMIN UPDATE -->
   <div class="modal-backdrop" id="updateModal">
     <div class="modal-box" style="max-width: 480px;">
-      <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 16px;">Lengkapi Data STO & Evidence</h3>
+      <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 16px;">Input No STO & Upload Foto</h3>
       <input type="hidden" id="editReturId">
-      
-      <div class="form-group">
-        <label class="form-label">Tahap Progress</label>
-        <select id="editProgress" class="form-control">
-          <option value="25%">25% - Pending / Request Diterima</option>
-          <option value="50%">50% - Document STO Diterbitkan</option>
-          <option value="75%">75% - Serah Terima Barang</option>
-          <option value="100%">100% - Selesai Bukti Terlampir</option>
-        </select>
-      </div>
 
       <div class="form-group">
         <label class="form-label">Nomor STO / Transfer Doc</label>
         <input type="text" id="editNoSto" class="form-control" placeholder="Masukkan Nomor STO...">
+        <p style="font-size: 0.7rem; color: var(--text-muted); margin-top: 4px;">*Mengisi No STO otomatis menaikkan progress ke 50%</p>
       </div>
 
       <div class="form-group">
-        <label class="form-label">Upload Foto Serah Terima</label>
+        <label class="form-label">Upload Foto Serah Terima (Bukti)</label>
         <input type="file" id="editEvidenceFile" class="form-control" accept="image/*">
+        <p style="font-size: 0.7rem; color: var(--accent-green); margin-top: 4px;">*Meng-upload foto bukti otomatis menaikkan progress ke 100% (Selesai)</p>
       </div>
 
       <div style="display: flex; gap: 8px; margin-top: 20px;">
@@ -351,25 +343,38 @@
     // =================================================================
     // CONFIGURATION & GLOBAL VARIABLES
     // =================================================================
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyXRACP2U2P5OoyJ5tuNiLn5ZDGSXPTwz1vpKB7TWuFPDZbTW31a7X9uoRAhM9gpUFs/exec"; 
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzbgeGhuLA9UcVisPTzZGkguO0ZOc2R6js6Jozn2siiAJNoScQxxlCVrvx4RwNNstm2/exec"; 
     const ADMIN_PASS = "smt2002";
     const WA_NUMBER = "628112184116"; 
     
     let isAdminAuthenticated = false;
     let localData = [];
+    let masterArticles = {};
     let itemCounter = 0;
-    let lookupTimer = null;
 
     document.addEventListener("DOMContentLoaded", () => {
       const now = new Date();
       const formattedDate = now.toISOString().slice(0, 16).replace("T", " ");
       document.getElementById("inputTanggal").value = formattedDate;
       
+      loadMasterArticles();
       addItemRow(); 
       loadReturData();
     });
 
-    // Dynamic Item Row Builder (Article Name dibuat Readonly & Otomatis)
+    // Pre-load Master Article di awal (Gaya Lost Sales)
+    function loadMasterArticles() {
+      if (!SCRIPT_URL || SCRIPT_URL.includes("PASANG_WEB_APP")) return;
+      
+      fetch(SCRIPT_URL + "?action=getMasterArticles")
+        .then(res => res.json())
+        .then(data => {
+          masterArticles = data || {};
+        })
+        .catch(err => console.log("Gagal load master articles", err));
+    }
+
+    // Dynamic Item Row Builder
     function addItemRow() {
       itemCounter++;
       const container = document.getElementById("itemsContainer");
@@ -419,44 +424,29 @@
       });
     }
 
-    // Live SKU Lookup & Autofill Field Name
+    // Live SKU Lookup 0ms Instant
     function handleSkuInput(rowId) {
-      clearTimeout(lookupTimer);
       const row = document.getElementById(rowId);
-      const skuVal = row.querySelector('.item-sku').value.trim();
+      const rawVal = row.querySelector('.item-sku').value;
       const nameInput = row.querySelector('.item-name');
       const lv3Input = row.querySelector('.item-lv3');
 
-      if (!skuVal) {
+      if (!rawVal) {
         nameInput.value = "";
         lv3Input.value = "";
-        nameInput.placeholder = "Otomatis terisi via VLOOKUP...";
         return;
       }
 
-      lookupTimer = setTimeout(() => {
-        if (SCRIPT_URL && !SCRIPT_URL.includes("PASANG_WEB_APP")) {
-          nameInput.placeholder = "Mencari data artikel...";
-          fetch(SCRIPT_URL, {
-            method: "POST",
-            body: JSON.stringify({ action: "lookupSku", sku: skuVal })
-          })
-          .then(res => res.json())
-          .then(res => {
-            if (res.status === "success" && res.found) {
-              nameInput.value = res.articleName;
-              lv3Input.value = res.lv3Description;
-            } else {
-              nameInput.value = "";
-              lv3Input.value = "";
-              nameInput.placeholder = "SKU tidak ditemukan (Akan di-lookup otomatis di Sheet)";
-            }
-          })
-          .catch(() => {
-            nameInput.placeholder = "Akan di-lookup otomatis di Sheet";
-          });
-        }
-      }, 400);
+      const searchSku = String(rawVal).trim().toUpperCase();
+
+      if (masterArticles[searchSku]) {
+        nameInput.value = masterArticles[searchSku].name;
+        lv3Input.value = masterArticles[searchSku].lv3;
+      } else {
+        nameInput.value = "";
+        lv3Input.value = "";
+        nameInput.placeholder = "Otomatis di-lookup saat di-submit...";
+      }
     }
 
     // Navigation Tab Switching
@@ -514,7 +504,7 @@
       showToast("Akses Admin dikunci kembali.");
     }
 
-    // WhatsApp Direct Share
+    // WhatsApp Share
     function triggerWaShare(payload, returId) {
       let itemDetails = "";
       payload.items.forEach((item, idx) => {
@@ -694,6 +684,7 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
       container.innerHTML = html;
     }
 
+    // RENDER TABEL ADMIN SUMATERA (FORMAT DESCENDING & PROGRESS OTOMATIS)
     function renderAdminTable() {
       const tbody = document.getElementById("adminTableBody");
       if (localData.length === 0) {
@@ -701,13 +692,28 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
         return;
       }
 
+      // URUTAN DESCENDING (TERBARU DI ATAS)
+      const sortedData = localData.slice().reverse();
+
       let html = "";
-      localData.forEach(item => {
-        const prog = item.progress || "25%";
-        let strokeColor = "#D29922";
-        if (prog === "50%") strokeColor = "#2F81F7";
-        if (prog === "75%") strokeColor = "#A371F7";
-        if (prog === "100%") strokeColor = "#238636";
+      sortedData.forEach(item => {
+        // LOGIKA KELENGKAPAN STATUS & PROGRESS OTOMATIS
+        let prog = item.progress || "25%";
+        let statusText = item.status || "Pending";
+        let strokeColor = "#D29922"; // Yellow (25%)
+
+        const hasSto = item.noSto && item.noSto !== "-";
+        const hasEvidence = item.evidenceUrl && item.evidenceUrl !== "-";
+
+        if (hasEvidence) {
+          prog = "100%";
+          statusText = "Selesai";
+          strokeColor = "#238636"; // Green
+        } else if (hasSto) {
+          prog = "50%";
+          statusText = "STO Diterbitkan";
+          strokeColor = "#2F81F7"; // Blue
+        }
 
         html += `
           <tr>
@@ -730,7 +736,7 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
             </td>
             <td>${item.noSto || '-'}</td>
             <td>
-              <button onclick="openUpdateModal('${item.id}')" style="background:var(--eiger-orange); border:none; color:#fff; padding:6px 10px; border-radius:6px; font-size:0.75rem; cursor:pointer; font-weight:600;">Proses STO</button>
+              <button onclick="openUpdateModal('${item.id}')" style="background:var(--eiger-orange); border:none; color:#fff; padding:6px 10px; border-radius:6px; font-size:0.75rem; cursor:pointer; font-weight:600;">Process / STO</button>
             </td>
           </tr>
         `;
@@ -740,6 +746,8 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
 
     function openUpdateModal(id) {
       document.getElementById("editReturId").value = id;
+      document.getElementById("editNoSto").value = "";
+      document.getElementById("editEvidenceFile").value = "";
       document.getElementById("updateModal").classList.add("active");
     }
 
@@ -747,26 +755,66 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
       document.getElementById("updateModal").classList.remove("active");
     }
 
+    // UPDATE ADMIN VIA FILE & DATA (MENENTUKAN PROGRESS OTOMATIS)
     function saveAdminUpdate() {
       const id = document.getElementById("editReturId").value;
-      const progress = document.getElementById("editProgress").value;
-      const noSto = document.getElementById("editNoSto").value;
-      
-      let status = "Pending";
-      if (progress === "50%") status = "STO Diterbitkan";
-      if (progress === "75%") status = "Serah Terima Barang";
-      if (progress === "100%") status = "Selesai";
+      const noStoInput = document.getElementById("editNoSto").value.trim();
+      const fileInput = document.getElementById("editEvidenceFile");
 
+      let autoProgress = "25%";
+      let autoStatus = "Pending";
+
+      if (fileInput.files.length > 0) {
+        autoProgress = "100%";
+        autoStatus = "Selesai";
+      } else if (noStoInput !== "") {
+        autoProgress = "50%";
+        autoStatus = "STO Diterbitkan";
+      }
+
+      // Update data di memori lokal secara instant
       localData.forEach(item => {
         if (item.id === id) {
-          item.progress = progress;
-          item.status = status;
-          item.noSto = noSto;
+          if (noStoInput !== "") item.noSto = noStoInput;
+          item.progress = autoProgress;
+          item.status = autoStatus;
         }
       });
 
+      // Kirim payload update ke Apps Script
+      if (SCRIPT_URL && !SCRIPT_URL.includes("PASANG_WEB_APP")) {
+        const payload = {
+          action: "updateAdmin",
+          returId: id,
+          noSto: noStoInput || "-",
+          status: autoStatus,
+          progress: autoProgress
+        };
+
+        if (fileInput.files.length > 0) {
+          const file = fileInput.files[0];
+          const reader = new FileReader();
+          reader.onload = function(e) {
+            payload.fileBase64 = e.target.result.split(',')[1];
+            payload.fileName = file.name;
+            payload.fileMimeType = file.type;
+
+            fetch(SCRIPT_URL, {
+              method: "POST",
+              body: JSON.stringify(payload)
+            }).then(() => loadReturData());
+          };
+          reader.readAsDataURL(file);
+        } else {
+          fetch(SCRIPT_URL, {
+            method: "POST",
+            body: JSON.stringify(payload)
+          }).then(() => loadReturData());
+        }
+      }
+
       closeUpdateModal();
-      showToast("Data STO Berhasil Diperbarui!");
+      showToast("Update Berhasil! Progress terhitung otomatis.");
       renderAdminTable();
       renderDashboard();
     }
