@@ -98,7 +98,7 @@
     th { background: rgba(255, 255, 255, 0.03); color: var(--text-muted); padding: 12px 14px; font-weight: 600; border-bottom: 1px solid var(--border-color); }
     td { padding: 14px; border-bottom: 1px solid var(--border-color); }
 
-    .circular-progress { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; font-weight: 700; font-size: 0.75rem; }
+    .circular-progress { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; font-weight: 700; font-size: 0.75rem; flex-shrink: 0; }
     .status-badge { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; display: inline-block; }
     .status-pending { background: rgba(210, 153, 34, 0.15); color: var(--accent-yellow); }
     .status-sto { background: rgba(47, 129, 247, 0.15); color: var(--accent-blue); }
@@ -254,7 +254,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <div>
             <h2 style="font-size: 1.1rem; font-weight: 700;">Antrean Retur (Khusus Admin Sumatera)</h2>
-            <p style="font-size: 0.75rem; color: var(--text-muted);">Urutan berdasarkan yang terbaru (Descending)</p>
+            <p style="font-size: 0.75rem; color: var(--text-muted);">Urutan berdasarkan terbaru (Descending) & Monitoring STO Pending</p>
           </div>
           <button onclick="lockAdminSession()" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: var(--text-muted); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.75rem;"><i class="fa-solid fa-lock"></i> Kunci Akses</button>
         </div>
@@ -320,13 +320,13 @@
       <div class="form-group">
         <label class="form-label">Nomor STO / Transfer Doc</label>
         <input type="text" id="editNoSto" class="form-control" placeholder="Masukkan Nomor STO...">
-        <p style="font-size: 0.7rem; color: var(--text-muted); margin-top: 4px;">*Mengisi No STO otomatis menaikkan progress ke 50%</p>
+        <p style="font-size: 0.7rem; color: var(--text-muted); margin-top: 4px;">*Bisa diisi nanti jika barang diambil lebih dulu</p>
       </div>
 
       <div class="form-group">
         <label class="form-label">Upload Foto Serah Terima (Bukti)</label>
         <input type="file" id="editEvidenceFile" class="form-control" accept="image/*">
-        <p style="font-size: 0.7rem; color: var(--accent-green); margin-top: 4px;">*Meng-upload foto bukti otomatis menaikkan progress ke 100% (Selesai)</p>
+        <p style="font-size: 0.7rem; color: var(--accent-green); margin-top: 4px;">*Upload foto saat serah terima barang berlangsung</p>
       </div>
 
       <div style="display: flex; gap: 8px; margin-top: 20px;">
@@ -362,7 +362,7 @@
       loadReturData();
     });
 
-    // Pre-load Master Article di awal (Gaya Lost Sales)
+    // Pre-load Master Article di awal (Gaya Lost Sales - Instant RAM)
     function loadMasterArticles() {
       if (!SCRIPT_URL || SCRIPT_URL.includes("PASANG_WEB_APP")) return;
       
@@ -504,7 +504,7 @@
       showToast("Akses Admin dikunci kembali.");
     }
 
-    // WhatsApp Share
+    // WhatsApp Direct Share
     function triggerWaShare(payload, returId) {
       let itemDetails = "";
       payload.items.forEach((item, idx) => {
@@ -684,7 +684,7 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
       container.innerHTML = html;
     }
 
-    // RENDER TABEL ADMIN SUMATERA (FORMAT DESCENDING & PROGRESS OTOMATIS)
+    // RENDER TABEL ADMIN SUMATERA (MONITORING STO PENDING & DESCENDING)
     function renderAdminTable() {
       const tbody = document.getElementById("adminTableBody");
       if (localData.length === 0) {
@@ -697,26 +697,30 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
 
       let html = "";
       sortedData.forEach(item => {
-        // LOGIKA KELENGKAPAN STATUS & PROGRESS OTOMATIS
-        let prog = item.progress || "25%";
-        let statusText = item.status || "Pending";
-        let strokeColor = "#D29922"; // Yellow (25%)
-
         const hasSto = item.noSto && item.noSto !== "-";
         const hasEvidence = item.evidenceUrl && item.evidenceUrl !== "-";
 
-        if (hasEvidence) {
+        let prog = "25%";
+        let statusBadge = `<span class="status-badge status-pending">Pending</span>`;
+        let strokeColor = "#D29922"; // Yellow (25%)
+
+        if (hasSto && hasEvidence) {
           prog = "100%";
-          statusText = "Selesai";
-          strokeColor = "#238636"; // Green
+          statusBadge = `<span class="status-badge status-done">100% Selesai</span>`;
+          strokeColor = "#238636"; // Green (100%)
+        } else if (hasEvidence && !hasSto) {
+          // KONDISI KELUAR BARANG DULUAN (BUTUH MONITORING STO)
+          prog = "75%";
+          statusBadge = `<span class="status-badge" style="background: rgba(255, 90, 0, 0.2); color: #FF5A00; border: 1px solid rgba(255, 90, 0, 0.4);">⚠️ Barang Diambil (Butuh STO)</span>`;
+          strokeColor = "#FF5A00"; // Eiger Orange (75%)
         } else if (hasSto) {
           prog = "50%";
-          statusText = "STO Diterbitkan";
-          strokeColor = "#2F81F7"; // Blue
+          statusBadge = `<span class="status-badge status-sto">STO Diterbitkan</span>`;
+          strokeColor = "#2F81F7"; // Blue (50%)
         }
 
         html += `
-          <tr>
+          <tr style="${(hasEvidence && !hasSto) ? 'background: rgba(255, 90, 0, 0.05);' : ''}">
             <td>
               <div style="font-weight:700;">${item.id}</div>
               <div style="font-size:0.75rem; color:var(--text-muted);">${item.tanggal}</div>
@@ -732,11 +736,14 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
                 <div class="circular-progress" style="background: radial-gradient(closest-side, #161b22 79%, transparent 80% 100%), conic-gradient(${strokeColor} ${prog}, rgba(255,255,255,0.1) 0);">
                   ${prog}
                 </div>
+                <div style="font-size: 0.75rem;">${statusBadge}</div>
               </div>
             </td>
-            <td>${item.noSto || '-'}</td>
+            <td>${hasSto ? item.noSto : '<b style="color: #FF5A00;">- (Belum Ada STO)</b>'}</td>
             <td>
-              <button onclick="openUpdateModal('${item.id}')" style="background:var(--eiger-orange); border:none; color:#fff; padding:6px 10px; border-radius:6px; font-size:0.75rem; cursor:pointer; font-weight:600;">Process / STO</button>
+              <button onclick="openUpdateModal('${item.id}')" style="background:${(hasEvidence && !hasSto) ? '#FF5A00' : 'var(--accent-blue)'}; border:none; color:#fff; padding:6px 10px; border-radius:6px; font-size:0.75rem; cursor:pointer; font-weight:600;">
+                ${(hasEvidence && !hasSto) ? '⚠️ Input STO' : 'Process / STO'}
+              </button>
             </td>
           </tr>
         `;
@@ -755,19 +762,29 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
       document.getElementById("updateModal").classList.remove("active");
     }
 
-    // UPDATE ADMIN VIA FILE & DATA (MENENTUKAN PROGRESS OTOMATIS)
+    // UPDATE ADMIN VIA FILE & DATA (LOGIKA BEBAS DAHULUAN)
     function saveAdminUpdate() {
       const id = document.getElementById("editReturId").value;
       const noStoInput = document.getElementById("editNoSto").value.trim();
       const fileInput = document.getElementById("editEvidenceFile");
 
+      let currentItem = localData.find(item => item.id === id);
+      let hasExistingSto = currentItem && currentItem.noSto && currentItem.noSto !== "-";
+      let hasExistingEvidence = currentItem && currentItem.evidenceUrl && currentItem.evidenceUrl !== "-";
+
+      let willHaveSto = noStoInput !== "" || hasExistingSto;
+      let willHaveEvidence = fileInput.files.length > 0 || hasExistingEvidence;
+
       let autoProgress = "25%";
       let autoStatus = "Pending";
 
-      if (fileInput.files.length > 0) {
+      if (willHaveSto && willHaveEvidence) {
         autoProgress = "100%";
         autoStatus = "Selesai";
-      } else if (noStoInput !== "") {
+      } else if (willHaveEvidence && !willHaveSto) {
+        autoProgress = "75%";
+        autoStatus = "Barang Diambil (Butuh STO)";
+      } else if (willHaveSto) {
         autoProgress = "50%";
         autoStatus = "STO Diterbitkan";
       }
@@ -786,7 +803,7 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
         const payload = {
           action: "updateAdmin",
           returId: id,
-          noSto: noStoInput || "-",
+          noSto: noStoInput || (currentItem ? currentItem.noSto : "-"),
           status: autoStatus,
           progress: autoProgress
         };
@@ -814,7 +831,7 @@ Mohon Admin Eiger Sumatera untuk mengecek dashboard & menerbitkan STO.`;
       }
 
       closeUpdateModal();
-      showToast("Update Berhasil! Progress terhitung otomatis.");
+      showToast("Progress: " + autoProgress + " (" + autoStatus + ")");
       renderAdminTable();
       renderDashboard();
     }
